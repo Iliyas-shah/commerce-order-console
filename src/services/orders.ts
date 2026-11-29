@@ -17,7 +17,11 @@ export interface OrderItem {
   unitPriceCents: number;
   lineTotalCents: number;
 }
-
+export interface OrderEvent {
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  at: string;
+}
 export interface Order {
   id: number;
   ref: string;
@@ -26,6 +30,7 @@ export interface Order {
   createdAt: string;
   items: OrderItem[];
   allowedActions: OrderAction[];
+  events: OrderEvent[];
 }
 
 export function getOrder(db: Db, id: number): Order {
@@ -33,7 +38,7 @@ export function getOrder(db: Db, id: number): Order {
     .prepare(
       'SELECT id, ref, status, total_cents AS totalCents, created_at AS createdAt FROM orders WHERE id = ?',
     )
-    .get(id) as Omit<Order, 'items' | 'allowedActions'> | undefined;
+    .get(id) as Omit<Order, 'items' | 'events' | 'allowedActions'> | undefined;
   if (!row) throw notFound(`Order ${id} not found`);
 
   const items = (
@@ -46,7 +51,13 @@ export function getOrder(db: Db, id: number): Order {
       .all(id) as Array<Omit<OrderItem, 'lineTotalCents'>>
   ).map((item) => ({ ...item, lineTotalCents: lineTotalCents(item) }));
 
-  return { ...row, items, allowedActions: allowedActions(row.status) };
+  const events = db
+    .prepare(
+      'SELECT from_status AS fromStatus, to_status AS toStatus, at FROM order_events WHERE order_id = ? ORDER BY id',
+    )
+    .all(id) as OrderEvent[];
+
+  return { ...row, items, events, allowedActions: allowedActions(row.status) };
 }
 
 interface ProductRow {
@@ -165,4 +176,40 @@ export function transitionOrder(db: Db, id: number, action: OrderAction): Order 
 
   run.immediate();
   return getOrder(db, id);
+}
+
+export interface OrderSummary {
+  id: number;
+  ref: string;
+  status: OrderStatus;
+  totalCents: number;
+  createdAt: string;
+  itemCount: number;
+}
+
+export function listOrders(
+  db: Db,
+  filters: { q?: string | undefined; status?: OrderStatus | undefined } = {},
+): OrderSummary[] {
+  const where: string[] = [];
+  const params: unknown[] = [];
+
+  const q = filters.q?.trim();
+  if (q) {
+    // Substring match on the reference; escape LIKE wildcards so '%' matches nothing special.
+    where.push("o.ref LIKE ? ESCAPE '\\'");
+    params.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`);
+  }
+  if (filters.status) {
+    where.push('o.status = ?');
+    params.push(filters.status);
+  }
+
+  const sql = `SELECT o.id, o.ref, o.status, o.total_cents AS totalCents, o.created_at AS createdAt,
+      (SELECT COALESCE(SUM(qty), 0) FROM order_items WHERE order_id = o.id) AS itemCount
+    FROM orders o
+    ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY o.id DESC`;
+
+  return db.prepare(sql).all(...params) as OrderSummary[];
 }
