@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
-    "check:invariants": "tsx scripts/check-invariants.ts"
+    "check:invariants": "tsx scripts/check-invariants.ts",
+    "verify": "npm test && npm run build && npm run smoke"
   },
   "keywords": [],
   "type": "module",
