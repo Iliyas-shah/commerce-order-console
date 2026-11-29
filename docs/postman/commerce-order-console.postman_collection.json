@@ -1,0 +1,93 @@
+{
+  "info": {
+    "name": "Commerce Order Console",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "orderId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. List products",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200 and six products', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().products.length).to.eql(6);",
+        "});"
+      ] } }],
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] } }
+    },
+    {
+      "name": "2. Place order (2 x Monitor)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('201 created', () => pm.response.to.have.status(201));",
+        "pm.collectionVariables.set('orderId', pm.response.json().order.id);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"productId\": 4, \"qty\": 2 }]\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "3. Place order: insufficient stock (Monitor + out-of-stock Webcam)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('409 and INSUFFICIENT_STOCK', () => {",
+        "  pm.response.to.have.status(409);",
+        "  pm.expect(pm.response.json().error.code).to.eql('INSUFFICIENT_STOCK');",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    { \"productId\": 4, \"qty\": 2 },\n    { \"productId\": 6, \"qty\": 1 }\n  ]\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "4. Place order: invalid quantity",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400 validation error', () => {",
+        "  pm.response.to.have.status(400);",
+        "  pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"productId\": 4, \"qty\": 0 }]\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "5. List orders",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] } }
+    },
+    {
+      "name": "6. Search by reference",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/orders?q=ORD-000001", "host": ["{{baseUrl}}"], "path": ["api", "orders"], "query": [{ "key": "q", "value": "ORD-000001" }] } }
+    },
+    {
+      "name": "7. Filter by status",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/orders?status=PACKED", "host": ["{{baseUrl}}"], "path": ["api", "orders"], "query": [{ "key": "status", "value": "PACKED" }] } }
+    },
+    {
+      "name": "8. Order detail",
+      "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}"] } }
+    },
+    {
+      "name": "9. Pack",
+      "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/pack", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "pack"] } }
+    },
+    {
+      "name": "10. Ship",
+      "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/ship", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "ship"] } }
+    },
+    {
+      "name": "11. Cancel (send twice: the second must be 409)",
+      "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "cancel"] } }
+    }
+  ]
+}
