@@ -1,8 +1,14 @@
 import type { Db } from '../db/connection.js';
 import { parseOrderInput } from '../domain/order-input.js';
-import { allowedActions, type OrderAction, type OrderStatus } from '../domain/order-status.js';
+import {
+  allowedActions,
+  allowedFrom,
+  targetStatus,
+  type OrderAction,
+  type OrderStatus,
+} from '../domain/order-status.js';
 import { lineTotalCents, orderTotalCents } from '../domain/pricing.js';
-import { insufficientStock, notFound, validationError } from '../errors.js';
+import { insufficientStock, invalidTransition, notFound, validationError } from '../errors.js';
 
 export interface OrderItem {
   productId: number;
@@ -114,5 +120,49 @@ export function placeOrder(db: Db, input: unknown): Order {
     return orderId;
   });
 
-  return getOrder(db, place());
+    return getOrder(db, place.immediate());
+}
+
+export function transitionOrder(db: Db, id: number, action: OrderAction): Order {
+  const from = allowedFrom(action);
+  const to = targetStatus(action);
+
+  const getRow = db.prepare('SELECT ref, status FROM orders WHERE id = ?');
+  // The IN list comes from the domain state machine, so SQL and rules cannot disagree.
+  const update = db.prepare(
+    `UPDATE orders SET status = ? WHERE id = ? AND status IN (${from.map(() => '?').join(', ')})`,
+  );
+  const getItems = db.prepare('SELECT product_id AS productId, qty FROM order_items WHERE order_id = ?');
+  const restore = db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+  const insertMovement = db.prepare(
+    "INSERT INTO stock_movements (product_id, order_id, delta, reason) VALUES (?, ?, ?, 'CANCEL')",
+  );
+  const insertEvent = db.prepare(
+    'INSERT INTO order_events (order_id, from_status, to_status) VALUES (?, ?, ?)',
+  );
+
+  const run = db.transaction(() => {
+    const row = getRow.get(id) as { ref: string; status: OrderStatus } | undefined;
+    if (!row) throw notFound(`Order ${id} not found`);
+
+    // Conditional update: only succeeds if the order is still in an allowed status.
+    const result = update.run(to, id, ...from);
+    if (result.changes !== 1) {
+      throw invalidTransition(`Cannot ${action} order ${row.ref}: it is ${row.status}`);
+    }
+
+    // Reached only when the status really changed, so stock is restored exactly once.
+    if (action === 'cancel') {
+      const items = getItems.all(id) as Array<{ productId: number; qty: number }>;
+      for (const item of items) {
+        restore.run(item.qty, item.productId);
+        insertMovement.run(item.productId, id, item.qty);
+      }
+    }
+
+    insertEvent.run(id, row.status, to);
+  });
+
+  run.immediate();
+  return getOrder(db, id);
 }
