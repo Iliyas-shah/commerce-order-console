@@ -42,3 +42,8 @@ export function resetAndSeed(db: Db): void {
     insertCatalogue(db);
   })();
 }
+
+/** Initial stock per product id for a freshly seeded database (ids follow catalogue order). */
+export function initialStockById(): Map<number, number> {
+  return new Map(CATALOGUE.map((p, i): [number, number] => [i + 1, p.stock]));
+}
