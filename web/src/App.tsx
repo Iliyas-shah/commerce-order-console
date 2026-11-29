@@ -63,7 +63,7 @@ function Console() {
           />
         </section>
         <section className="panel panel-orders">
-          <OrdersPanel refreshKey={ordersKey} />
+          <OrdersPanel refreshKey={ordersKey} onChanged={() => void refreshProducts()} />
         </section>
       </main>
     </div>
