@@ -39,6 +39,18 @@ npm run seed
 
 Environment variables: `PORT` (default 3000) and `DB_PATH` (default `data/orders.db`).
 
+### Run with Docker (fallback)
+
+If `better-sqlite3` will not install on your machine:
+
+```bash
+docker build -t order-console .
+docker run --rm -p 3000:3000 -v order-data:/data order-console
+```
+
+Open http://localhost:3000. Data lives in the `order-data` volume, so it survives
+container restarts.
+
 ## Develop
 
 Two terminals:
@@ -60,6 +72,8 @@ npm run check:invariants    # consistency check against the live database
 replays the demo path over HTTP, restarts the server to prove persistence, checks the
 web app is served, then runs the invariant checker. A requirement-to-test matrix is in
 `docs/TEST_MATRIX.md`.
+
+66 tests in 9 files
 
 ## API summary
 
@@ -119,6 +133,7 @@ in `docs/DESIGN.md`. The three rules that matter:
 - Load or volume testing, or a network-mounted database file.
 - Graceful shutdown on Windows (the smoke test kills the server abruptly, a harder
   durability check).
+- Docker image not built or tested
 
 ## AI assistance
 
