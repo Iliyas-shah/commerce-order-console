@@ -11,7 +11,8 @@
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
     "check:invariants": "tsx scripts/check-invariants.ts",
-    "verify": "npm test && npm run build && npm run smoke"
+    "verify": "npm test && npm run build && npm run smoke",
+    "dev:web": "npm --prefix web run dev"
   },
   "keywords": [],
   "type": "module",
