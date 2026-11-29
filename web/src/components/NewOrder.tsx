@@ -58,12 +58,9 @@ export default function NewOrder({ products, loading, onPlaced, onRefreshProduct
 
   return (
     <>
-      <div className="section-head">
+    <div className="section-head">
         <h2>Catalogue</h2>
-        <button className="btn btn-small" onClick={onRefreshProducts}>
-          Refresh stock
-        </button>
-      </div>
+    </div>
 
       {loading && products.length === 0 && <p className="empty">Loading catalogue…</p>}
       {!loading && products.length === 0 && <p className="empty">No products available.</p>}
